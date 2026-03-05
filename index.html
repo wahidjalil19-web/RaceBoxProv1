@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>JavaTech Race Box PRO</title>
+
+<style>
+body{
+font-family:Arial;
+background:#0b0b0b;
+color:white;
+text-align:center;
+}
+
+h1{color:#00ff95;}
+
+.timer{
+font-size:55px;
+margin:20px;
+}
+
+.data{
+font-size:22px;
+margin:6px;
+}
+
+button{
+font-size:20px;
+padding:14px;
+margin:8px;
+background:#00ff95;
+border:none;
+border-radius:8px;
+}
+
+#history{
+margin-top:20px;
+font-size:16px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>JavaTech Race Box PRO</h1>
+
+<div class="timer" id="timer">0.000</div>
+
+<div class="data">Speed : <span id="speed">0</span> km/h</div>
+<div class="data">Top Speed : <span id="topspeed">0</span> km/h</div>
+
+<div class="data">0-60 : <span id="zero60">-</span> s</div>
+<div class="data">60m : <span id="m60">-</span> s</div>
+<div class="data">201m : <span id="m201">-</span> s</div>
+<div class="data">401m : <span id="m401">-</span> s</div>
+
+<button onclick="startRace()">START</button>
+<button onclick="resetRace()">RESET</button>
+<button onclick="showHistory()">HISTORY</button>
+
+<div id="history"></div>
+
+<script>
+
+let watchID
+let startTime
+let startPos
+
+let topSpeed=0
+let zero60done=false
+let m60done=false
+let m201done=false
+let m401done=false
+
+let history=[]
+
+function startRace(){
+
+topSpeed=0
+zero60done=false
+m60done=false
+m201done=false
+m401done=false
+
+navigator.geolocation.getCurrentPosition(function(pos){
+
+startPos=pos.coords
+startTime=Date.now()
+
+watchID=navigator.geolocation.watchPosition(updateRace,error,{
+enableHighAccuracy:true,
+maximumAge:0,
+timeout:10000
+})
+
+})
+
+}
+
+function updateRace(pos){
+
+if(pos.coords.accuracy>20)return
+
+let speed=(pos.coords.speed||0)*3.6
+if(speed<3){speed=0}
+
+document.getElementById("speed").innerText=speed.toFixed(1)
+
+if(speed>topSpeed && speed>5){
+topSpeed=speed
+document.getElementById("topspeed").innerText=topSpeed.toFixed(1)
+}
+
+let time=(Date.now()-startTime)/1000
+document.getElementById("timer").innerText=time.toFixed(3)
+
+let distance=getDistance(startPos.latitude,startPos.longitude,pos.coords.latitude,pos.coords.longitude)
+
+if(speed>=60 && !zero60done){
+document.getElementById("zero60").innerText=time.toFixed(3)
+zero60done=true
+}
+
+if(distance>=60 && !m60done){
+document.getElementById("m60").innerText=time.toFixed(3)
+m60done=true
+}
+
+if(distance>=201 && !m201done){
+document.getElementById("m201").innerText=time.toFixed(3)
+m201done=true
+}
+
+if(distance>=401 && !m401done){
+document.getElementById("m401").innerText=time.toFixed(3)
+m401done=true
+
+saveHistory(time)
+}
+
+}
+
+function resetRace(){
+
+navigator.geolocation.clearWatch(watchID)
+
+document.getElementById("timer").innerText="0.000"
+document.getElementById("speed").innerText="0"
+document.getElementById("topspeed").innerText="0"
+document.getElementById("zero60").innerText="-"
+document.getElementById("m60").innerText="-"
+document.getElementById("m201").innerText="-"
+document.getElementById("m401").innerText="-"
+
+}
+
+function saveHistory(time){
+
+let data={
+time:time.toFixed(3),
+top:topSpeed.toFixed(1)
+}
+
+history.push(data)
+
+localStorage.setItem("raceHistory",JSON.stringify(history))
+
+}
+
+function showHistory(){
+
+history=JSON.parse(localStorage.getItem("raceHistory"))||[]
+
+let text="<h2>History</h2>"
+
+history.forEach(function(h,i){
+
+text+="Run "+(i+1)+" - 401m : "+h.time+" s | Top : "+h.top+" km/h<br>"
+
+})
+
+document.getElementById("history").innerHTML=text
+
+}
+
+function getDistance(lat1,lon1,lat2,lon2){
+
+let R=6371000
+let dLat=(lat2-lat1)*Math.PI/180
+let dLon=(lon2-lon1)*Math.PI/180
+
+let a=
+Math.sin(dLat/2)*Math.sin(dLat/2)+
+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*
+Math.sin(dLon/2)*Math.sin(dLon/2)
+
+let c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))
+
+return R*c
+
+}
+
+function error(err){
+alert("GPS Error")
+}
+
+</script>
+
+</body>
+</html>
